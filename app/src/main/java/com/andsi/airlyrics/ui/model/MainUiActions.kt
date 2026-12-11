@@ -38,6 +38,8 @@ internal data class MainUiActions(
     val importLyricsForCurrentMedia: () -> Unit,
     val toggleLyricsAutoSearch: () -> Boolean,
     val toggleLyricsAutoSave: () -> Boolean,
+    val toggleLyricsAutoTranslate: () -> Boolean,
+    val toggleLyricsRomanization: () -> Boolean,
     val setLyricsSources: (List<LyricsSearchSource>) -> Unit,
     val selectMediaSource: (String, View) -> Unit,
     val openLyricsSearch: () -> Unit = {}

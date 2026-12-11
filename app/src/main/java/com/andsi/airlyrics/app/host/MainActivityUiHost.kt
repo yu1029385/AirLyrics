@@ -604,6 +604,8 @@ internal class MainActivityUiHost(
             lyricsSourceOptions = LyricsSearchSource.onlineSources,
             autoSearchOnline = LyricsSettingsStore.isAutoSearchOnlineEnabled(this),
             autoSaveLocal = LyricsSettingsStore.isAutoSaveLocalEnabled(this),
+            autoTranslateEnabled = LyricsSettingsStore.isAutoTranslateEnabled(this),
+            romanizationEnabled = LyricsSettingsStore.isRomanizationEnabled(this),
             lyricsDirectoryPath = LyricsStorage.getLyricsDirRawPath(this)
         )
     }

@@ -12,6 +12,7 @@ import com.andsi.airlyrics.lyrics.providers.LrclibLyricsProvider
 import com.andsi.airlyrics.lyrics.providers.MusixmatchLyricsProvider
 import com.andsi.airlyrics.lyrics.providers.NeteaseLyricsProvider
 import com.andsi.airlyrics.lyrics.storage.LyricsStorage
+import com.andsi.airlyrics.lyrics.translation.AutoTranslation
 import com.andsi.airlyrics.lyrics.storage.SongAliasStore
 import com.andsi.airlyrics.core.model.SongIdentity
 import com.andsi.airlyrics.core.model.LyricsSearchSource
@@ -38,10 +39,15 @@ object LyricsRepository {
         cancellationToken: LyricsLookupCancellationToken? = null,
         spotifyTrackId: String? = null,
         onOnlineLookup: (() -> Unit)? = null,
-    ): Result<LyricsProviderResult?> = lookupLyricsWithProviders(
-        context, onlineLyricsProviders, settings, title, artist, album, durationMs,
-        cancellationToken, spotifyTrackId, onOnlineLookup,
-    )
+    ): Result<LyricsProviderResult?> {
+        val targetLanguage = AutoTranslation.targetLanguage(context.resources.configuration.locales[0])
+        return lookupLyricsWithProviders(
+            context, onlineLyricsProviders, settings, title, artist, album, durationMs,
+            cancellationToken, spotifyTrackId, onOnlineLookup,
+        ).mapCatching { result ->
+            result?.let { AutoTranslation.augment(context, settings, targetLanguage, it, cancellationToken) }
+        }
+    }
 
     internal fun lookupLyricsWithProviders(
         context: Context,

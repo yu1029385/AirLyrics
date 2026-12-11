@@ -604,4 +604,10 @@
     <string name="search_edit_query">修改搜尋</string>
     <string name="search_source_retry">%1$s · 載入失敗 · %2$s</string>
     <string name="search_lyric_number">歌詞 %1$d</string>
+    <string name="ui_auto_translation">自動翻譯</string>
+    <string name="ui_auto_translate_on">自動翻譯：開啟</string>
+    <string name="ui_auto_translate_off">自動翻譯：關閉</string>
+    <string name="ui_romanization_on">羅馬拼音（韓文）：開啟</string>
+    <string name="ui_romanization_off">羅馬拼音（韓文）：關閉</string>
+    <string name="ui_auto_translation_hint">僅在歌詞來源沒有翻譯時使用。歌詞會以線上方式翻譯成 App 語言並快取，新歌曲可能多花幾秒才顯示。下一首歌開始生效。</string>
 </resources>

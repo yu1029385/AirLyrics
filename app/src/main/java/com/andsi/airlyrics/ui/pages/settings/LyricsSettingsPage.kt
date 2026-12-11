@@ -54,6 +54,36 @@ internal fun createLyricsSettingsPage(activity: MainUiHost): View  = with(activi
         }
     )
 
+    cards.addView(
+        card(activity) {
+            addView(bigText(activity, getString(R.string.ui_auto_translation)))
+
+            val translateButton = actionButton(
+                activity,
+                getString(if (settings.autoTranslateEnabled) R.string.ui_auto_translate_on else R.string.ui_auto_translate_off)
+            ) { }
+            translateButton.setOnClickListener {
+                val enabled = uiActions.toggleLyricsAutoTranslate()
+                translateButton.setText(if (enabled) R.string.ui_auto_translate_on else R.string.ui_auto_translate_off)
+                playLocalRefreshFeedback(activity, translateButton, null, getString(R.string.ui_updated))
+            }
+            addView(translateButton)
+
+            val romanizeButton = actionButton(
+                activity,
+                getString(if (settings.romanizationEnabled) R.string.ui_romanization_on else R.string.ui_romanization_off)
+            ) { }
+            romanizeButton.setOnClickListener {
+                val enabled = uiActions.toggleLyricsRomanization()
+                romanizeButton.setText(if (enabled) R.string.ui_romanization_on else R.string.ui_romanization_off)
+                playLocalRefreshFeedback(activity, romanizeButton, null, getString(R.string.ui_updated))
+            }
+            addView(romanizeButton)
+
+            addView(smallHint(activity, getString(R.string.ui_auto_translation_hint)))
+        }
+    )
+
     cards.addView(createLyricsSourceOrderCard(activity, settings))
 
     cards.addView(

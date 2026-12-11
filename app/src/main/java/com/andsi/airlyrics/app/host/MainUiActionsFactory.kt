@@ -54,6 +54,16 @@ internal fun MainGraph.createMainUiActions(): MainUiActions {
             LyricsSettingsStore.setAutoSaveLocalEnabled(activity, enabled)
             enabled
         },
+        toggleLyricsAutoTranslate = {
+            val enabled = !LyricsSettingsStore.isAutoTranslateEnabled(activity)
+            LyricsSettingsStore.setAutoTranslateEnabled(activity, enabled)
+            enabled
+        },
+        toggleLyricsRomanization = {
+            val enabled = !LyricsSettingsStore.isRomanizationEnabled(activity)
+            LyricsSettingsStore.setRomanizationEnabled(activity, enabled)
+            enabled
+        },
         setLyricsSources = { lyricsSearchSources ->
             LyricsSettingsStore.setLyricsSearchSources(activity, lyricsSearchSources)
             floatingController.reloadLyrics()

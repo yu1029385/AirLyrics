@@ -24,6 +24,8 @@ object LyricsSettingsStore {
     private const val KEY_LINE_DISPLAY_MODE = "line_display_mode"
     private const val KEY_WORD_BY_WORD_ANIMATION_MODE = "word_by_word_animation_mode"
     private const val KEY_SWITCH_ANIMATION_MODE = "switch_animation_mode"
+    private const val KEY_AUTO_TRANSLATE_ENABLED = "auto_translate_enabled"
+    private const val KEY_ROMANIZATION_ENABLED = "romanization_enabled"
     private const val KEY_INTERLUDE_ANIMATION_ENABLED = "interlude_animation_enabled"
     private const val KEY_INTERLUDE_MINIMUM_INTERVAL_SECONDS = "interlude_minimum_interval_seconds"
     // Persisted compatibility contract. Do not change the serialized value.
@@ -187,6 +189,22 @@ object LyricsSettingsStore {
         store(context).setString(KEY_WORD_BY_WORD_ANIMATION_MODE, mode.key)
     }
 
+    fun isAutoTranslateEnabled(context: Context): Boolean {
+        return store(context).getBoolean(KEY_AUTO_TRANSLATE_ENABLED, true)
+    }
+
+    fun setAutoTranslateEnabled(context: Context, enabled: Boolean) {
+        store(context).setBoolean(KEY_AUTO_TRANSLATE_ENABLED, enabled)
+    }
+
+    fun isRomanizationEnabled(context: Context): Boolean {
+        return store(context).getBoolean(KEY_ROMANIZATION_ENABLED, true)
+    }
+
+    fun setRomanizationEnabled(context: Context, enabled: Boolean) {
+        store(context).setBoolean(KEY_ROMANIZATION_ENABLED, enabled)
+    }
+
     fun getSettings(context: Context): LyricsSettings {
         return LyricsSettings(
             lyricsSearchSources = getLyricsSearchSources(context),
@@ -197,7 +215,9 @@ object LyricsSettingsStore {
             lineDisplayMode = getLineDisplayMode(context),
             switchAnimationMode = getSwitchAnimationMode(context),
             wordByWordLyricsEnabled = isWordByWordLyricsEnabled(context),
-            wordByWordAnimationMode = getWordByWordAnimationMode(context)
+            wordByWordAnimationMode = getWordByWordAnimationMode(context),
+            autoTranslateEnabled = isAutoTranslateEnabled(context),
+            romanizationEnabled = isRomanizationEnabled(context)
         )
     }
 

@@ -9,7 +9,9 @@ data class LyricsSettings(
     val lineDisplayMode: LyricsLineDisplayMode = LyricsLineDisplayMode.default,
     val switchAnimationMode: LyricsSwitchAnimationMode = LyricsSwitchAnimationMode.default,
     val wordByWordLyricsEnabled: Boolean = false,
-    val wordByWordAnimationMode: WordByWordAnimationMode = WordByWordAnimationMode.CLASSIC
+    val wordByWordAnimationMode: WordByWordAnimationMode = WordByWordAnimationMode.CLASSIC,
+    val autoTranslateEnabled: Boolean = true,
+    val romanizationEnabled: Boolean = true
 )
 
 internal data class LyricsInterludeSettings(

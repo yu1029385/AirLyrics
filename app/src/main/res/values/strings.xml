@@ -612,4 +612,10 @@ Word-timed TTML:
     <string name="search_edit_query">Edit search</string>
     <string name="search_source_retry">%1$s · Failed to load · %2$s</string>
     <string name="search_lyric_number">Lyrics %1$d</string>
+    <string name="ui_auto_translation">Auto translation</string>
+    <string name="ui_auto_translate_on">Auto-translate: on</string>
+    <string name="ui_auto_translate_off">Auto-translate: off</string>
+    <string name="ui_romanization_on">Romanization (Korean): on</string>
+    <string name="ui_romanization_off">Romanization (Korean): off</string>
+    <string name="ui_auto_translation_hint">Used only when the lyrics source has no translation. Lines are translated online into the app language and cached; new songs may take a few seconds longer to appear. Takes effect from the next song.</string>
 </resources>

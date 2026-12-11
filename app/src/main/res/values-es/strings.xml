@@ -610,4 +610,10 @@ TTML de tiempo por palabra:
     <string name="search_edit_query">Editar búsqueda</string>
     <string name="search_source_retry">%1$s · Error al cargar · %2$s</string>
     <string name="search_lyric_number">Letra %1$d</string>
+    <string name="ui_auto_translation">Traducción automática</string>
+    <string name="ui_auto_translate_on">Traducción automática: activada</string>
+    <string name="ui_auto_translate_off">Traducción automática: desactivada</string>
+    <string name="ui_romanization_on">Romanización (coreano): activada</string>
+    <string name="ui_romanization_off">Romanización (coreano): desactivada</string>
+    <string name="ui_auto_translation_hint">Solo se usa cuando la fuente de letras no incluye traducción. Las líneas se traducen en línea al idioma de la app y se guardan en caché; las canciones nuevas pueden tardar unos segundos más en mostrarse. Se aplica desde la siguiente canción.</string>
 </resources>
