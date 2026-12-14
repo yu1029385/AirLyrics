@@ -12,6 +12,7 @@ import com.andsi.airlyrics.lyrics.LyricsChangeKind
 import com.andsi.airlyrics.lyrics.LyricsLookupException
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
 import com.andsi.airlyrics.lyrics.lyricsAttribution
+import com.andsi.airlyrics.lyrics.translation.AutoTranslation
 import com.andsi.airlyrics.media.displayText
 import com.andsi.airlyrics.media.model.CurrentMediaInfo
 import com.andsi.airlyrics.media.toSongIdentity
@@ -89,6 +90,7 @@ internal fun FloatingLyricsService.clearLyricsState(message: () -> String) {
     automaticOnlineLookupSuppressedSong = null
     activeLyricsLookupRequestKey = null
     lyricsLookupRunner.cancelActive()
+    AutoTranslation.cancelPending()
     renderer.clear()
     renderer.show(message)
     resetLyricsAvailability()
@@ -131,6 +133,7 @@ internal fun FloatingLyricsService.applyLyricsResult(
     result: Result<LyricsProviderResult?>,
     media: CurrentMediaInfo
 ) {
+    AutoTranslation.cancelPending()
     val lyricsResult = result.getOrNull()
     if (lyricsResult?.isUntimed == true) {
         showUntimedLyricsStatus(media, lyricsResult.access)
@@ -154,12 +157,35 @@ internal fun FloatingLyricsService.applyLyricsResult(
             markLyricsUnavailable(media.playbackLyricsKey())
         }
         scheduleNextLyricsSync()
+        if (availability == ParsedLyricsAvailability.AVAILABLE) startBackgroundTranslation(lyricsResult, media)
         return
     }
 
     renderer.clear()
     renderer.show { lookupFailureText(result.exceptionOrNull(), media) }
     markLyricsUnavailable(media.playbackLyricsKey())
+}
+
+/** Lyrics are already on screen; fetch the missing translation and swap it in when it arrives. */
+private fun FloatingLyricsService.startBackgroundTranslation(
+    lyricsResult: LyricsProviderResult,
+    media: CurrentMediaInfo,
+) {
+    val settings = LyricsSettingsStore.getSettings(this)
+    val targetLanguage = AutoTranslation.targetLanguage(resources.configuration.locales[0])
+    val playbackKey = media.playbackLyricsKey()
+    AutoTranslation.translateInBackground(this, settings, targetLanguage, lyricsResult) { updated ->
+        syncHandler.post {
+            if (lastPlaybackLyricsKey != playbackKey || activeLyricsLookupRequestKey != null) return@post
+            renderer.parseAndShow(
+                lineLrc = updated.lineLrc,
+                translatedLrc = updated.translatedLrc,
+                wordByWordLines = updated.wordByWordLines,
+                emptyText = { getString(R.string.ui_parsed_lyrics_are_empty) + "\n" + media.displayText }
+            )
+            scheduleNextLyricsSync()
+        }
+    }
 }
 
 private fun FloatingLyricsService.showUntimedLyricsStatus(

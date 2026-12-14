@@ -73,6 +73,8 @@ internal data class LyricsSettingsUiState(
     val lyricsSourceOptions: List<LyricsSearchSource>,
     val autoSearchOnline: Boolean,
     val autoSaveLocal: Boolean,
+    val autoTranslateEnabled: Boolean,
+    val romanizationEnabled: Boolean,
     val lyricsDirectoryPath: String
 )
 

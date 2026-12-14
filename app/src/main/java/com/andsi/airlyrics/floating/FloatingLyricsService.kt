@@ -27,6 +27,7 @@ import com.andsi.airlyrics.lyrics.LyricsLookupCancellationToken
 import com.andsi.airlyrics.lyrics.LyricsLookupRunner
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
 import com.andsi.airlyrics.lyrics.LyricsRepository
+import com.andsi.airlyrics.lyrics.translation.AutoTranslation
 import com.andsi.airlyrics.media.CurrentMediaBroadcast
 import com.andsi.airlyrics.media.displayText
 import com.andsi.airlyrics.media.MediaSourceStore
@@ -290,6 +291,7 @@ open class FloatingLyricsService : Service() {
         displayScopeMonitor?.close()
         displayScopeMonitor = null
         activeLyricsLookupRequestKey = null
+        AutoTranslation.cancelPending()
         lyricsLookupRunner.shutdown()
         runCatching { unregisterReceiver(mediaReceiver) }
         runCatching { unregisterReceiver(lyricsChangedReceiver) }
