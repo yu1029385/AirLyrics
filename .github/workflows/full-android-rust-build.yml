@@ -1,3 +1,4 @@
+
 name: Android APK Build
 
 on:
@@ -37,8 +38,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-arm64-debug-apk:
-    name: Build arm64 debug APK with Rust JNI
+  build-arm64-apk:
+    name: Build arm64 APK with Rust JNI
     runs-on: ubuntu-latest
 
     steps:
@@ -80,12 +81,40 @@ jobs:
       - name: Prepare Gradle wrapper
         run: chmod +x ./gradlew
 
+      - name: Prepare release signing key
+        if: github.event_name != 'pull_request'
+        env:
+          AIRLYRICS_RELEASE_KEYSTORE_BASE64: ${{ secrets.AIRLYRICS_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$AIRLYRICS_RELEASE_KEYSTORE_BASE64"
+          printf '%s' "$AIRLYRICS_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/airlyrics-release.jks"
+          test -s "$RUNNER_TEMP/airlyrics-release.jks"
+          echo "AIRLYRICS_RELEASE_STORE_FILE=$RUNNER_TEMP/airlyrics-release.jks" >> "$GITHUB_ENV"
+
       - name: Build debug APK with Rust core
+        if: github.event_name == 'pull_request'
         run: ./gradlew :app:assembleDebug --stacktrace
 
+      - name: Build signed release APK with Rust core
+        if: github.event_name != 'pull_request'
+        env:
+          AIRLYRICS_RELEASE_STORE_PASSWORD: ${{ secrets.AIRLYRICS_RELEASE_STORE_PASSWORD }}
+          AIRLYRICS_RELEASE_KEY_ALIAS: ${{ secrets.AIRLYRICS_RELEASE_KEY_ALIAS }}
+          AIRLYRICS_RELEASE_KEY_PASSWORD: ${{ secrets.AIRLYRICS_RELEASE_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease --stacktrace
+
       - name: Upload debug APK
+        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: airlyrics-debug-apk-with-rust
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload signed release APK
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: airlyrics-release-apk-with-rust
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
