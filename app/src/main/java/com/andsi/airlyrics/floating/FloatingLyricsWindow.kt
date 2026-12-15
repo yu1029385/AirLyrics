@@ -36,6 +36,7 @@ internal class FloatingLyricsWindow(
     private val context: Context,
     private val windowAreaProvider: (() -> FloatingWindowArea)? = null,
     private val onPreviewStyleChanged: ((FloatingLyricsStyle, FloatingLyricsStyle) -> Unit)? = null,
+    private val quickActions: FloatingQuickActions? = null,
     private val onVisibilityChanged: (Boolean) -> Unit,
 ) {
     private val windowContext = if (Build.VERSION.SDK_INT >= 30) {
@@ -48,6 +49,7 @@ internal class FloatingLyricsWindow(
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     private var content: OverlayContent? = null
+    private var quickToolbar: FloatingQuickToolbar? = null
     private val lyricsView get() = content?.lyrics
     private var overlayDialog: Dialog? = null
     private var params: WindowManager.LayoutParams? = null
@@ -108,6 +110,7 @@ internal class FloatingLyricsWindow(
     }
 
     fun onConfigurationChanged() {
+        hideQuickToolbar()
         gestureActive = false
         dragRelayoutPending = false
         scheduleLayout(remap = true, refreshArea = true)
@@ -235,6 +238,7 @@ internal class FloatingLyricsWindow(
     }
 
     fun hide(notifyVisibilityChanged: Boolean = true): Boolean {
+        hideQuickToolbar()
         val frame = content
         val view = frame?.lyrics
         view?.removeCallbacks(refreshLayout)
@@ -349,6 +353,7 @@ internal class FloatingLyricsWindow(
                 } else {
                     if (!dragging && isClick(screenEvent)) return true
                     dragging = true
+                    hideQuickToolbar()
                     val bounds = geometry ?: return true
                     val dx = (screenEvent.rawX - touchStartX).toInt() *
                         if (view.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
@@ -381,7 +386,10 @@ internal class FloatingLyricsWindow(
                     } else null
                     if (link != null && link.url.startsWith("https://")) {
                         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link.url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    } else view.performClick()
+                    } else {
+                        view.performClick()
+                        toggleQuickToolbar()
+                    }
                 }
                 if (!isLocked && dragging) saveDraggedPosition(p)
                 gestureActive = false
@@ -550,8 +558,46 @@ internal class FloatingLyricsWindow(
     ): Boolean {
         if (!applyGeometry(frame, p, next, remap)) return false
         windowManager.updateViewLayout(frame.rootView, p)
+        quickToolbar?.reposition(quickAnchor(p, next))
         return true
     }
+
+    private fun toggleQuickToolbar() {
+        val actions = quickActions ?: return
+        if (FloatingLyricsStyleStore.isClickThrough(context)) return
+        quickToolbar?.let {
+            it.hide()
+            return
+        }
+        val p = params ?: return
+        val bounds = geometry ?: return
+        val labels = FloatingQuickToolbarLabels(
+            textSmaller = context.getString(R.string.ui_quick_text_smaller),
+            textLarger = context.getString(R.string.ui_quick_text_larger),
+            offsetMinus = context.getString(R.string.ui_quick_offset_minus),
+            offsetPlus = context.getString(R.string.ui_quick_offset_plus),
+            backgroundLess = context.getString(R.string.ui_quick_background_less),
+            backgroundMore = context.getString(R.string.ui_quick_background_more),
+        )
+        val toolbar = FloatingQuickToolbar(windowContext, windowManager, labels, actions) { quickToolbar = null }
+        quickToolbar = toolbar
+        if (!toolbar.show(quickAnchor(p, bounds))) quickToolbar = null
+    }
+
+    private fun hideQuickToolbar() {
+        quickToolbar?.hide()
+    }
+
+    private fun quickAnchor(p: WindowManager.LayoutParams, bounds: FloatingWindowGeometry) = QuickToolbarAnchor(
+        x = p.x,
+        y = p.y,
+        width = bounds.width,
+        height = bounds.height,
+        areaWidth = bounds.area.width,
+        areaHeight = bounds.area.height,
+        areaTopOffset = bounds.area.topOffset,
+        fitInsetsTypes = if (Build.VERSION.SDK_INT >= 30) p.fitInsetsTypes else 0,
+    )
 
     @Suppress("DEPRECATION")
     private fun availableWindowArea(view: View): FloatingWindowArea {

@@ -207,6 +207,7 @@ open class FloatingLyricsService : Service() {
                     renderer.refresh(preserveTextAnimation = true)
                 }
             },
+            quickActions = createQuickActions(),
         ) { visible ->
             if (!visible) {
                 syncHandler.removeCallbacks(mediaRestoreRunnable)

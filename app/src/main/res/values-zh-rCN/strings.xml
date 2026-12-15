@@ -609,4 +609,10 @@
     <string name="ui_romanization_on">罗马拼音（韩文）：开启</string>
     <string name="ui_romanization_off">罗马拼音（韩文）：关闭</string>
     <string name="ui_auto_translation_hint">仅在歌词来源没有翻译时使用。歌词会以在线方式翻译成 App 语言并缓存，新歌曲可能多花几秒才显示。下一首歌开始生效。</string>
+    <string name="ui_quick_text_smaller">缩小文字</string>
+    <string name="ui_quick_text_larger">放大文字</string>
+    <string name="ui_quick_offset_minus">歌词偏移 −0.1 秒</string>
+    <string name="ui_quick_offset_plus">歌词偏移 +0.1 秒</string>
+    <string name="ui_quick_background_less">背景更透明</string>
+    <string name="ui_quick_background_more">背景更不透明</string>
 </resources>

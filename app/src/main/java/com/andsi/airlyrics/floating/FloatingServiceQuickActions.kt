@@ -1,0 +1,48 @@
+package com.andsi.airlyrics.floating
+
+import com.andsi.airlyrics.core.model.FloatingLyricsTextSize
+import com.andsi.airlyrics.media.toSongIdentity
+import com.andsi.airlyrics.settings.store.FloatingLyricsStyleStore
+import com.andsi.airlyrics.settings.store.LyricsOffsetStore
+
+/**
+ * Buttons of the on-screen quick toolbar. Each one writes the same settings the app's own controls
+ * write, then refreshes the live window, so the app and the toolbar always agree.
+ */
+internal fun FloatingLyricsService.createQuickActions(): FloatingQuickActions = object : FloatingQuickActions {
+    private val service = this@createQuickActions
+
+    override fun changeTextSize(direction: Int) {
+        val style = FloatingLyricsStyleStore.getStyle(service)
+        val next = FloatingLyricsTextSize.normalize(style.textSizeSp + FloatingQuickAdjust.TEXT_STEP_SP * direction)
+        if (next == style.textSizeSp) return
+        FloatingLyricsStyleStore.setTextSize(service, next)
+        windowController.applyStyle()
+    }
+
+    override fun changeBackground(direction: Int) {
+        val style = FloatingLyricsStyleStore.getStyle(service)
+        val level = FloatingQuickAdjust.backgroundLevel(style.backgroundEnabled, style.backgroundAlpha)
+        val next = (level + direction).coerceIn(0, FloatingQuickAdjust.BACKGROUND_STEPS)
+        if (next == level) return
+        if (next == 0) {
+            FloatingLyricsStyleStore.setBackgroundEnabled(service, false)
+        } else {
+            FloatingLyricsStyleStore.setBackgroundAlpha(service, FloatingQuickAdjust.backgroundAlpha(next))
+            FloatingLyricsStyleStore.setBackgroundEnabled(service, true)
+        }
+        windowController.applyStyle()
+    }
+
+    override fun changeOffset(direction: Int): Long {
+        if (currentMedia.isEmpty) return 0L
+        val song = currentMedia.toSongIdentity()
+        val current = LyricsOffsetStore.getOffsetMs(service, song)
+        val next = LyricsOffsetStore.setOffsetMs(service, song, current + FloatingQuickAdjust.OFFSET_STEP_MS * direction)
+        applyLyricsOffset(next)
+        return next
+    }
+
+    override fun currentOffsetMs(): Long =
+        if (currentMedia.isEmpty) 0L else LyricsOffsetStore.getOffsetMs(service, currentMedia.toSongIdentity())
+}

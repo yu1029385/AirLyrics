@@ -619,4 +619,10 @@ Word-timed TTML:
     <string name="ui_romanization_on">Romanization (Korean): on</string>
     <string name="ui_romanization_off">Romanization (Korean): off</string>
     <string name="ui_auto_translation_hint">Used only when the lyrics source has no translation. Lines are translated online into the app language and cached; new songs may take a few seconds longer to appear. Takes effect from the next song.</string>
+    <string name="ui_quick_text_smaller">Smaller text</string>
+    <string name="ui_quick_text_larger">Larger text</string>
+    <string name="ui_quick_offset_minus">Lyrics offset −0.1 s</string>
+    <string name="ui_quick_offset_plus">Lyrics offset +0.1 s</string>
+    <string name="ui_quick_background_less">More transparent background</string>
+    <string name="ui_quick_background_more">More opaque background</string>
 </resources>

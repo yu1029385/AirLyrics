@@ -615,4 +615,10 @@ TTML de tiempo por palabra:
     <string name="ui_romanization_on">Romanización (coreano): activada</string>
     <string name="ui_romanization_off">Romanización (coreano): desactivada</string>
     <string name="ui_auto_translation_hint">Solo se usa cuando la fuente de letras no incluye traducción. Las líneas se traducen en línea al idioma de la app y se guardan en caché; las canciones nuevas pueden tardar unos segundos más en mostrarse. Se aplica desde la siguiente canción.</string>
+    <string name="ui_quick_text_smaller">Texto más pequeño</string>
+    <string name="ui_quick_text_larger">Texto más grande</string>
+    <string name="ui_quick_offset_minus">Desfase de la letra −0,1 s</string>
+    <string name="ui_quick_offset_plus">Desfase de la letra +0,1 s</string>
+    <string name="ui_quick_background_less">Fondo más transparente</string>
+    <string name="ui_quick_background_more">Fondo más opaco</string>
 </resources>
