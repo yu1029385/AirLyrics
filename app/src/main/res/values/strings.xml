@@ -261,7 +261,6 @@
     <string name="ui_orange">Orange</string>
     <string name="ui_content_original">Original</string>
     <string name="ui_content_translation">Translation</string>
-    <string name="ui_content_both">Both</string>
     <string name="ui_original_only">Original only</string>
     <string name="ui_original_translation">Original + translation</string>
     <string name="ui_translation_original">Translation + original</string>

@@ -134,7 +134,17 @@ internal fun FloatingLyricsService.applyLyricsResult(
     media: CurrentMediaInfo
 ) {
     AutoTranslation.cancelPending()
-    val lyricsResult = result.getOrNull()
+    // The provider's result stays untouched: the background translation must see whether the
+    // provider itself supplied a translation, not the romanization added for display below.
+    val providerResult = result.getOrNull()
+    val lyricsResult = providerResult?.let {
+        AutoTranslation.augmentCached(
+            this,
+            LyricsSettingsStore.getSettings(this),
+            AutoTranslation.targetLanguage(resources.configuration.locales[0]),
+            it,
+        )
+    }
     if (lyricsResult?.isUntimed == true) {
         showUntimedLyricsStatus(media, lyricsResult.access)
         return
@@ -157,7 +167,7 @@ internal fun FloatingLyricsService.applyLyricsResult(
             markLyricsUnavailable(media.playbackLyricsKey())
         }
         scheduleNextLyricsSync()
-        if (availability == ParsedLyricsAvailability.AVAILABLE) startBackgroundTranslation(lyricsResult, media)
+        if (availability == ParsedLyricsAvailability.AVAILABLE) startBackgroundTranslation(providerResult ?: lyricsResult, media)
         return
     }
 

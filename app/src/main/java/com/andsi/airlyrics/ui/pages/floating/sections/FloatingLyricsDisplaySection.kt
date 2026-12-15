@@ -139,15 +139,14 @@ private fun FloatingPageScope.addContentControls(content: LinearLayout) = with(h
         val title = when (mode) {
             LyricsContentDisplayMode.ORIGINAL_ONLY -> R.string.ui_content_original
             LyricsContentDisplayMode.TRANSLATION_ONLY -> R.string.ui_content_translation
-            LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION,
-            LyricsContentDisplayMode.TRANSLATION_WITH_ORIGINAL -> R.string.ui_content_both
+            LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION -> R.string.ui_original_translation
+            LyricsContentDisplayMode.TRANSLATION_WITH_ORIGINAL -> R.string.ui_translation_original
         }
         KeyedOptionItem(
             key = mode.key,
             title = getString(title),
             selected = mode == contentDisplayMode(),
-            accessibilityLabel = localizedLyricsContentModeTitle(mode),
-            mirrorContent = mode == LyricsContentDisplayMode.TRANSLATION_WITH_ORIGINAL
+            accessibilityLabel = localizedLyricsContentModeTitle(mode)
         ) {
             setLyricsContentDisplayMode(mode)
             applyLyricsDisplaySettingsChanged()

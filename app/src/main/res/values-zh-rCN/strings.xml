@@ -260,7 +260,6 @@
     <string name="ui_orange">橙</string>
     <string name="ui_content_original">原文</string>
     <string name="ui_content_translation">翻译</string>
-    <string name="ui_content_both">全部</string>
     <string name="ui_original_only">仅原文</string>
     <string name="ui_original_translation">原文 + 翻译</string>
     <string name="ui_translation_original">翻译 + 原文</string>
