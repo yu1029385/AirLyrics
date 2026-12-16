@@ -371,7 +371,10 @@ class CompactSettingsLayoutTest {
 
         val options = descendants(panel).filterIsInstance<TextView>()
             .filter { it.isClickable && it.compoundDrawablesRelative[0] != null && isVisibleInPanel(it, panel) }
-        assertEquals(listOf("Original", "Translation", "Both", "Both"), options.map { it.text.toString() })
+        assertEquals(
+            listOf("Original", "Translation", "Original + translation", "Translation + original"),
+            options.map { it.text.toString() }
+        )
         assertEquals(options[0].top, options[1].top)
         assertEquals(options[2].top, options[3].top)
         assertTrue(options[0].top < options[2].top)
