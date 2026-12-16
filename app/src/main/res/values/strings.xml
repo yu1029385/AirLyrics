@@ -624,4 +624,5 @@ Word-timed TTML:
     <string name="ui_quick_offset_plus">Lyrics offset +0.1 s</string>
     <string name="ui_quick_background_less">More transparent background</string>
     <string name="ui_quick_background_more">More opaque background</string>
+    <string name="ui_quick_open_settings">Floating window settings</string>
 </resources>

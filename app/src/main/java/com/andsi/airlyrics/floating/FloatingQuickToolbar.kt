@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -18,7 +19,9 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** What the toolbar buttons do. Implemented by the service, which owns the stores and the renderer. */
 internal interface FloatingQuickActions {
@@ -32,6 +35,9 @@ internal interface FloatingQuickActions {
     fun changeOffset(direction: Int): Long
 
     fun currentOffsetMs(): Long
+
+    /** Opens the app on its floating window settings page. */
+    fun openFloatingSettings()
 }
 
 internal class FloatingQuickToolbarLabels(
@@ -41,6 +47,7 @@ internal class FloatingQuickToolbarLabels(
     val offsetPlus: String,
     val backgroundLess: String,
     val backgroundMore: String,
+    val openSettings: String,
 )
 
 /**
@@ -66,14 +73,14 @@ internal class FloatingQuickToolbar(
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         gravity = Gravity.CENTER
-        minWidth = dp(34)
+        minWidth = dp(32)
         text = FloatingQuickAdjust.formatOffset(actions.currentOffsetMs())
     }
 
     private val bar = LinearLayout(windowContext).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(6), dp(5), dp(6), dp(5))
+        setPadding(dp(4), dp(5), dp(4), dp(5))
         background = GradientDrawable().apply {
             setColor(BAR_COLOR)
             cornerRadius = dp(22).toFloat()
@@ -87,6 +94,11 @@ internal class FloatingQuickToolbar(
         addView(divider())
         addView(button(Glyph.Background(more = false), labels.backgroundLess) { actions.changeBackground(-1) })
         addView(button(Glyph.Background(more = true), labels.backgroundMore) { actions.changeBackground(+1) })
+        addView(divider())
+        addView(button(Glyph.Gear, labels.openSettings) {
+            actions.openFloatingSettings()
+            hide()
+        })
     }
 
     val isShowing: Boolean
@@ -159,7 +171,7 @@ internal class FloatingQuickToolbar(
     }
 
     private fun button(glyph: Glyph, description: String, action: () -> Unit): View =
-        GlyphButton(windowContext, glyph, density, { action(); scheduleAutoHide() }).apply {
+        GlyphButton(windowContext, glyph, density, { action(); if (attached) scheduleAutoHide() }).apply {
             contentDescription = description
             layoutParams = LinearLayout.LayoutParams(dp(BUTTON_WIDTH_DP), dp(BUTTON_HEIGHT_DP))
         }
@@ -174,6 +186,7 @@ internal class FloatingQuickToolbar(
     private sealed interface Glyph {
         data class Label(val text: String) : Glyph
         data class Background(val more: Boolean) : Glyph
+        object Gear : Glyph
     }
 
     /** One icon button. Pressing acts at once on release; holding repeats the action. */
@@ -190,9 +203,11 @@ internal class FloatingQuickToolbar(
             textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, context.resources.displayMetrics)
             strokeWidth = 1.7f * density
             strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
         }
         private val press = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PRESS_COLOR }
         private val box = RectF()
+        private val gearPath = Path()
         private var repeating = false
         private var downX = 0f
         private var downY = 0f
@@ -266,7 +281,35 @@ internal class FloatingQuickToolbar(
                 }
 
                 is Glyph.Background -> drawBackgroundGlyph(canvas, cx, cy, glyph.more)
+                Glyph.Gear -> drawGearGlyph(canvas, cx, cy)
             }
+        }
+
+        /** A gear outline: eight teeth around a small hole. */
+        private fun drawGearGlyph(canvas: Canvas, cx: Float, cy: Float) {
+            val outer = 9f * density
+            val inner = 6.6f * density
+            val teeth = 8
+            gearPath.reset()
+            for (tooth in 0 until teeth) {
+                val center = Math.toRadians(tooth * 360.0 / teeth)
+                val corners = listOf(
+                    center - Math.toRadians(14.0) to inner,
+                    center - Math.toRadians(9.0) to outer,
+                    center + Math.toRadians(9.0) to outer,
+                    center + Math.toRadians(14.0) to inner,
+                )
+                corners.forEachIndexed { corner, (angle, radius) ->
+                    val x = cx + (radius * cos(angle)).toFloat()
+                    val y = cy + (radius * sin(angle)).toFloat()
+                    if (tooth == 0 && corner == 0) gearPath.moveTo(x, y) else gearPath.lineTo(x, y)
+                }
+            }
+            gearPath.close()
+            ink.style = Paint.Style.STROKE
+            canvas.drawPath(gearPath, ink)
+            canvas.drawCircle(cx, cy, 2.8f * density, ink)
+            ink.style = Paint.Style.FILL
         }
 
         /** A small bubble with a plus or minus beside it: the bubble's background gets stronger or weaker. */

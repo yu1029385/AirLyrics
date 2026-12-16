@@ -620,4 +620,5 @@ TTML de tiempo por palabra:
     <string name="ui_quick_offset_plus">Desfase de la letra +0,1 s</string>
     <string name="ui_quick_background_less">Fondo más transparente</string>
     <string name="ui_quick_background_more">Fondo más opaco</string>
+    <string name="ui_quick_open_settings">Ajustes de la ventana flotante</string>
 </resources>

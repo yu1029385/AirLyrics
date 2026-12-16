@@ -614,4 +614,5 @@
     <string name="ui_quick_offset_plus">歌词偏移 +0.1 秒</string>
     <string name="ui_quick_background_less">背景更透明</string>
     <string name="ui_quick_background_more">背景更不透明</string>
+    <string name="ui_quick_open_settings">悬浮窗设置</string>
 </resources>

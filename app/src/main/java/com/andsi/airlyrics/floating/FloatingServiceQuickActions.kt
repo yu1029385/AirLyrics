@@ -1,5 +1,7 @@
 package com.andsi.airlyrics.floating
 
+import android.content.Intent
+import com.andsi.airlyrics.core.model.AppEntryExtras
 import com.andsi.airlyrics.core.model.FloatingLyricsTextSize
 import com.andsi.airlyrics.media.toSongIdentity
 import com.andsi.airlyrics.settings.store.FloatingLyricsStyleStore
@@ -41,6 +43,13 @@ internal fun FloatingLyricsService.createQuickActions(): FloatingQuickActions = 
         val next = LyricsOffsetStore.setOffsetMs(service, song, current + FloatingQuickAdjust.OFFSET_STEP_MS * direction)
         applyLyricsOffset(next)
         return next
+    }
+
+    override fun openFloatingSettings() {
+        val intent = service.packageManager.getLaunchIntentForPackage(service.packageName) ?: return
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        intent.putExtra(AppEntryExtras.OPEN_FLOATING_PAGE, true)
+        runCatching { service.startActivity(intent) }
     }
 
     override fun currentOffsetMs(): Long =
