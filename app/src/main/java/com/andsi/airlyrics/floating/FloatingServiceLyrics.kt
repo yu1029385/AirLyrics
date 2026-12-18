@@ -137,11 +137,12 @@ internal fun FloatingLyricsService.applyLyricsResult(
     // The provider's result stays untouched: the background translation must see whether the
     // provider itself supplied a translation, not the romanization added for display below.
     val providerResult = result.getOrNull()
+    val displaySettings = LyricsSettingsStore.getSettings(this)
     val lyricsResult = providerResult?.let {
         AutoTranslation.augmentCached(
             this,
-            LyricsSettingsStore.getSettings(this),
-            AutoTranslation.targetLanguage(resources.configuration.locales[0]),
+            displaySettings,
+            AutoTranslation.targetLanguage(resources.configuration.locales[0], displaySettings.scriptPreference),
             it,
         )
     }
@@ -182,7 +183,7 @@ private fun FloatingLyricsService.startBackgroundTranslation(
     media: CurrentMediaInfo,
 ) {
     val settings = LyricsSettingsStore.getSettings(this)
-    val targetLanguage = AutoTranslation.targetLanguage(resources.configuration.locales[0])
+    val targetLanguage = AutoTranslation.targetLanguage(resources.configuration.locales[0], settings.scriptPreference)
     val playbackKey = media.playbackLyricsKey()
     AutoTranslation.translateInBackground(this, settings, targetLanguage, lyricsResult) { updated ->
         syncHandler.post {

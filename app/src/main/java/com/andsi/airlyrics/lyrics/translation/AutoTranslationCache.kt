@@ -10,8 +10,9 @@ import java.security.MessageDigest
 internal class AutoTranslationCache(context: Context) {
     private val directory = File(context.applicationContext.filesDir, DIRECTORY)
 
-    fun read(lineLrc: String, targetLanguage: String, expectedSize: Int): List<String?>? {
-        val file = fileFor(lineLrc, targetLanguage)
+    /** [scope] names the set of lines that were translated, so full and gap-only results never mix. */
+    fun read(lineLrc: String, targetLanguage: String, scope: String, expectedSize: Int): List<String?>? {
+        val file = fileFor(lineLrc, targetLanguage, scope)
         if (!file.isFile) return null
         return runCatching {
             val root = JSONObject(file.readText(Charsets.UTF_8))
@@ -21,13 +22,13 @@ internal class AutoTranslationCache(context: Context) {
         }.getOrNull()
     }
 
-    fun write(lineLrc: String, targetLanguage: String, translations: List<String?>) {
+    fun write(lineLrc: String, targetLanguage: String, scope: String, translations: List<String?>) {
         runCatching {
             directory.mkdirs()
             val items = JSONArray()
             translations.forEach { items.put(it ?: JSONObject.NULL) }
             val json = JSONObject().put("v", VERSION).put("lang", targetLanguage).put("t", items)
-            val target = fileFor(lineLrc, targetLanguage)
+            val target = fileFor(lineLrc, targetLanguage, scope)
             val temp = File(directory, target.name + ".tmp")
             temp.writeText(json.toString(), Charsets.UTF_8)
             if (!temp.renameTo(target)) {
@@ -37,9 +38,9 @@ internal class AutoTranslationCache(context: Context) {
         }
     }
 
-    private fun fileFor(lineLrc: String, targetLanguage: String): File {
+    private fun fileFor(lineLrc: String, targetLanguage: String, scope: String): File {
         val digest = MessageDigest.getInstance("SHA-1")
-            .digest("$targetLanguage\u0000$lineLrc".toByteArray(Charsets.UTF_8))
+            .digest("$targetLanguage\u0000$scope\u0000$lineLrc".toByteArray(Charsets.UTF_8))
         return File(directory, digest.joinToString("") { "%02x".format(it) } + ".json")
     }
 

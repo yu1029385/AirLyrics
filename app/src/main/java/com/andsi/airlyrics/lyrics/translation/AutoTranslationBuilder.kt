@@ -50,24 +50,42 @@ internal object AutoTranslationBuilder {
      * Builds the extra LRC track, or null when there is nothing to add.
      *
      * [translations] is aligned with [candidates]; null or blank entries mean "no translation for
-     * this line". Romanization, when requested, is placed before the translation of the same line.
+     * this line". [existing] holds the translation a lyrics source already supplied for each line;
+     * it is kept as is, and a line that has one is never machine translated. Romanization, when
+     * requested, is placed before the translation of the same line. Every line is written at the
+     * original line's timestamp, so the order never depends on the source's own timestamps.
+     *
+     * Returns null unless something was added (romanization or a translation), so a source's own
+     * translation track is left untouched when there is nothing to add.
      */
     fun build(
         candidates: List<LyricCandidate>,
         translations: List<String?>,
         romanize: Boolean,
+        existing: List<String?> = emptyList(),
     ): String? {
         val lines = ArrayList<String>()
+        var added = 0
         candidates.forEachIndexed { index, candidate ->
             val tag = timeTag(candidate.timeMs)
             if (romanize && HangulRomanizer.containsHangul(candidate.text)) {
                 val romanized = HangulRomanizer.romanize(candidate.text).trim()
-                if (romanized.isNotEmpty()) lines += tag + romanized
+                if (romanized.isNotEmpty()) {
+                    lines += tag + romanized
+                    added++
+                }
             }
-            val translated = translations.getOrNull(index)?.trim().orEmpty()
-            if (translated.isNotEmpty() && translated != candidate.text) lines += tag + translated.replace('\n', ' ')
+            val kept = existing.getOrNull(index).orEmpty().split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+            kept.forEach { lines += tag + it }
+            if (kept.isEmpty()) {
+                val translated = translations.getOrNull(index)?.trim().orEmpty()
+                if (translated.isNotEmpty() && translated != candidate.text) {
+                    lines += tag + translated.replace('\n', ' ')
+                    added++
+                }
+            }
         }
-        return lines.takeIf { it.isNotEmpty() }?.joinToString("\n")
+        return if (added == 0) null else lines.joinToString("\n")
     }
 
     private fun timeTag(timeMs: Long): String {

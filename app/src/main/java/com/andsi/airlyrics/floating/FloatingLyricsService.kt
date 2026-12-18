@@ -28,6 +28,7 @@ import com.andsi.airlyrics.lyrics.LyricsLookupRunner
 import com.andsi.airlyrics.lyrics.LyricsProviderResult
 import com.andsi.airlyrics.lyrics.LyricsRepository
 import com.andsi.airlyrics.lyrics.translation.AutoTranslation
+import com.andsi.airlyrics.lyrics.translation.ProviderTranslationScript
 import com.andsi.airlyrics.media.CurrentMediaBroadcast
 import com.andsi.airlyrics.media.displayText
 import com.andsi.airlyrics.media.MediaSourceStore
@@ -110,7 +111,10 @@ open class FloatingLyricsService : Service() {
                     renderer.show { getString(R.string.ui_searching_online_again) + "\n" + media.displayText }
                 }
             },
-        )
+        ).mapCatching { providerResult ->
+            // Runs on the lookup thread: puts the source's own Chinese translation into the chosen script.
+            providerResult?.let { ProviderTranslationScript.apply(this, it, settings.scriptPreference) }
+        }
     }
 
     private var manualSearchObservation: AutoCloseable? = null

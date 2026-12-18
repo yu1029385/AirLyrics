@@ -10,10 +10,18 @@ is included with the app.
 | `TSCharacters.txt` | Maps traditional characters to simplified characters |
 | `TSPhrases.txt` | Uses phrase context for ambiguous characters, such as 乾隆 and 瞭解 |
 | `TWVariantsRevPhrases.txt` | Preserves Taiwan variant phrases such as 著名 and 著作 |
-| `TWVariants.txt` | Supplies variant pairs that AirLyrics reverses to map 著 to 着 |
+| `TWVariants.txt` | Supplies variant pairs that AirLyrics reverses to map 著 to 着, and applies as they are to write 裡 and 著 |
+| `STCharacters.txt` | Maps simplified characters to traditional characters |
+| `STPhrases.txt` | Uses phrase context for ambiguous characters, such as 后来 and 头发 |
 
 AirLyrics uses a longest-match lookup over the bundled dictionaries to reproduce OpenCC's
 `tw2s` conversion for short lyric lines. This keeps the APK small.
 
 The conversion helps detect when a translation only changes the Chinese script. AirLyrics also
 uses it to display lyrics in the user's selected script.
+
+The two `ST` files are used the other way round: when a lyrics source supplies its translation in
+Simplified Chinese and the user prefers Traditional, AirLyrics converts it with the longest-match
+lookup over `STPhrases`, then `STCharacters`, then `TWVariants`, which reproduces OpenCC's `s2tw`.
+`STPhrases.txt` is about 1 MB as text and about 0.4 MB compressed in the APK. It is read only when
+such a conversion is needed.
