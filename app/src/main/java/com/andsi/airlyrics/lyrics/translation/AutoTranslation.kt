@@ -171,7 +171,12 @@ internal object AutoTranslation {
         targetLanguage: String,
     ): Set<Int>? {
         val texts = providerTextsByLine(lineLrc, provider, candidates.size) ?: return null
-        if (ProviderTranslationScript.isChinese(provider) != targetLanguage.startsWith("zh")) return null
+        // Judge the language from the lines the provider really translated; a line it returned
+        // unchanged (typically English in a Korean song) counts as missing, not as English.
+        val translated = texts.filterNot { it.isNullOrBlank() }.map { it.orEmpty() }
+        if (translated.isNotEmpty() && ProviderTranslationScript.isChineseText(translated) != targetLanguage.startsWith("zh")) {
+            return null
+        }
         return texts.indices.filter { !texts[it].isNullOrBlank() }.toSet()
     }
 

@@ -14,19 +14,44 @@ import java.util.concurrent.CancellationException
 internal object ProviderTranslationScript {
     private val taggedLine = Regex("^((?:\\[[^\\]]*])+)(.*)$")
 
-    /** True when most letters in the track's text are Han characters. */
-    fun isChinese(track: String): Boolean {
+    private fun textsOf(track: String): List<String> =
+        track.lineSequence().mapNotNull { taggedLine.matchEntire(it)?.groupValues?.get(2) }.toList()
+
+    private fun script(character: Char): Character.UnicodeScript = Character.UnicodeScript.of(character.code)
+
+    private fun isKanaOrHangul(character: Char): Boolean = when (script(character)) {
+        Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HANGUL -> true
+        else -> false
+    }
+
+    /** True when most letters in [texts] are Han characters. */
+    fun isChineseText(texts: List<String>): Boolean {
         var han = 0
         var letters = 0
-        for (line in track.lineSequence()) {
-            val text = taggedLine.matchEntire(line)?.groupValues?.get(2) ?: continue
-            for (character in text) {
-                if (!character.isLetter()) continue
-                letters++
-                if (Character.UnicodeScript.of(character.code) == Character.UnicodeScript.HAN) han++
-            }
+        for (text in texts) for (character in text) {
+            if (!character.isLetter()) continue
+            letters++
+            if (script(character) == Character.UnicodeScript.HAN) han++
         }
         return letters > 0 && han * 2 >= letters
+    }
+
+    fun isChinese(track: String): Boolean = isChineseText(textsOf(track))
+
+    /** A line written in Chinese characters, possibly mixed with Latin text, but without kana or hangul. */
+    private fun isChineseLine(text: String): Boolean =
+        text.any { script(it) == Character.UnicodeScript.HAN } && text.none(::isKanaOrHangul)
+
+    /** Japanese or Korean text: kanji there must not be treated as Simplified Chinese. */
+    private fun looksJapaneseOrKorean(texts: List<String>): Boolean {
+        var kana = 0
+        var letters = 0
+        for (text in texts) for (character in text) {
+            if (!character.isLetter()) continue
+            letters++
+            if (isKanaOrHangul(character)) kana++
+        }
+        return letters > 0 && kana * 10 >= letters
     }
 
     /** Rewrites the text of every timed line and leaves timestamps and other lines as they are. */
@@ -37,22 +62,49 @@ internal object ProviderTranslationScript {
             if (match == null || text.isNullOrBlank()) line else match.groupValues[1] + transform(text)
         }
 
+    /**
+     * Converts the Chinese lines of [track] to the preferred script and leaves every other line alone,
+     * so a translation that is mostly English with a few Chinese lines is handled line by line.
+     */
+    fun convertScript(
+        track: String,
+        preference: LyricsScriptPreference,
+        toTraditional: (String) -> String,
+        containsTraditional: (String) -> Boolean,
+        toSimplified: (String) -> String,
+    ): String {
+        if (preference == LyricsScriptPreference.NONE) return track
+        val texts = textsOf(track)
+        if (texts.none(::isChineseLine) || looksJapaneseOrKorean(texts)) return track
+        return convert(track) { line ->
+            when {
+                !isChineseLine(line) -> line
+                preference == LyricsScriptPreference.TRADITIONAL ->
+                    // A line that already uses Traditional-only characters is left alone.
+                    if (containsTraditional(line)) line else toTraditional(line)
+                else -> toSimplified(line)
+            }
+        }
+    }
+
     /** Never throws; returns [result] unchanged when nothing needs converting or conversion is unavailable. */
     fun apply(context: Context, result: LyricsProviderResult, preference: LyricsScriptPreference): LyricsProviderResult {
         return try {
             val translation = result.translatedLrc?.takeIf { it.isNotBlank() } ?: return result
-            if (preference == LyricsScriptPreference.NONE || !isChinese(translation)) return result
+            if (preference == LyricsScriptPreference.NONE) return result
             val app = context.applicationContext
             ChineseText.ensureLoaded(app)
-            val converted = when (preference) {
-                LyricsScriptPreference.TRADITIONAL -> {
-                    ChineseToTraditional.ensureLoaded(app)
-                    if (!ChineseToTraditional.isLoaded()) return result
-                    // A line that already uses Traditional-only characters is left alone.
-                    convert(translation) { if (ChineseText.containsTraditional(it)) it else ChineseToTraditional.toTraditional(it) }
-                }
-                else -> convert(translation) { ChineseText.toSimplified(it) }
+            if (preference == LyricsScriptPreference.TRADITIONAL) {
+                ChineseToTraditional.ensureLoaded(app)
+                if (!ChineseToTraditional.isLoaded()) return result
             }
+            val converted = convertScript(
+                translation,
+                preference,
+                toTraditional = ChineseToTraditional::toTraditional,
+                containsTraditional = ChineseText::containsTraditional,
+                toSimplified = ChineseText::toSimplified,
+            )
             if (converted == translation) result else result.copy(translatedLrc = converted)
         } catch (cancelled: CancellationException) {
             throw cancelled
