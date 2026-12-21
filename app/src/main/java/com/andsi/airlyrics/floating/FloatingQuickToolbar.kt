@@ -39,8 +39,14 @@ internal interface FloatingQuickActions {
     /** Opens the app on its floating window settings page. */
     fun openFloatingSettings()
 
-    /** Turns click-through on. Returns false, and changes nothing, when it cannot be turned off again safely. */
-    fun enableClickThrough(): Boolean
+    /** False while click-through could not be turned off again from a notification (notifications are off). */
+    fun canEnableClickThrough(): Boolean
+
+    /**
+     * Turns click-through on, with the notification that turns it off again. When notifications are
+     * not allowed it turns nothing on and takes the user to the app's notification settings instead.
+     */
+    fun enableClickThrough()
 }
 
 internal class FloatingQuickToolbarLabels(
@@ -100,9 +106,10 @@ internal class FloatingQuickToolbar(
         addView(button(Glyph.Background(more = false), labels.backgroundLess) { actions.changeBackground(-1) })
         addView(button(Glyph.Background(more = true), labels.backgroundMore) { actions.changeBackground(+1) })
         addView(divider())
-        addView(button(Glyph.ClickThrough, labels.clickThrough) {
-            // The notification that turns it off again is shown by the service; stay open if it cannot be.
-            if (actions.enableClickThrough()) hide()
+        // Dimmed while notifications are off: pressing it then opens the notification settings.
+        addView(button(Glyph.ClickThrough, labels.clickThrough, dimmed = !actions.canEnableClickThrough()) {
+            actions.enableClickThrough()
+            hide()
         })
         addView(button(Glyph.Gear, labels.openSettings) {
             actions.openFloatingSettings()
@@ -191,9 +198,10 @@ internal class FloatingQuickToolbar(
         bar.postDelayed(hideRunnable, AUTO_HIDE_MS)
     }
 
-    private fun button(glyph: Glyph, description: String, action: () -> Unit): View =
+    private fun button(glyph: Glyph, description: String, dimmed: Boolean = false, action: () -> Unit): View =
         GlyphButton(windowContext, glyph, density, { action(); if (attached) scheduleAutoHide() }).apply {
             contentDescription = description
+            if (dimmed) alpha = DIMMED_ALPHA
             layoutParams = LinearLayout.LayoutParams(dp(BUTTON_WIDTH_DP), dp(BUTTON_HEIGHT_DP))
         }.also { buttonViews += it }
 
@@ -384,6 +392,7 @@ internal class FloatingQuickToolbar(
         const val AUTO_HIDE_MS = 4_500L
         const val REPEAT_INTERVAL_MS = 90L
         const val BUTTON_WIDTH_DP = 36
+        const val DIMMED_ALPHA = 0.4f
         val CURSOR_POINTS = listOf(
             0f to 0f, 0f to 11f, 2.8f to 8.4f, 4.6f to 12.5f, 6.6f to 11.6f, 4.8f to 7.6f, 8.5f to 7.6f,
         )

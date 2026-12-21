@@ -1,6 +1,7 @@
 package com.andsi.airlyrics.floating
 
 import android.content.Intent
+import android.provider.Settings
 import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.AppEntryExtras
 import com.andsi.airlyrics.core.model.FloatingLyricsTextSize
@@ -53,18 +54,25 @@ internal fun FloatingLyricsService.createQuickActions(): FloatingQuickActions = 
         runCatching { service.startActivity(intent) }
     }
 
-    override fun enableClickThrough(): Boolean {
+    override fun canEnableClickThrough(): Boolean = FloatingClickThroughNotification.canPost(service)
+
+    override fun enableClickThrough() {
         // Without a notification there would be no way back from a window that ignores every touch.
         if (!FloatingClickThroughNotification.canPost(service)) {
             service.showQuickFeedback(R.string.ui_click_through_needs_notifications)
-            return false
+            openNotificationSettings()
+            return
         }
         service.clickThroughFromToolbar = true
-        if (!service.setClickThrough(true)) {
-            service.clickThroughFromToolbar = false
-            return false
-        }
-        return true
+        if (!service.setClickThrough(true)) service.clickThroughFromToolbar = false
+    }
+
+    /** A toast alone is easy to miss, and some systems hide it, so take the user to the switch itself. */
+    private fun openNotificationSettings() {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, service.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { service.startActivity(intent) }
     }
 
     override fun currentOffsetMs(): Long =
