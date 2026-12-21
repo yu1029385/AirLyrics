@@ -625,4 +625,9 @@ Word-timed TTML:
     <string name="ui_quick_background_less">More transparent background</string>
     <string name="ui_quick_background_more">More opaque background</string>
     <string name="ui_quick_open_settings">Floating window settings</string>
+    <string name="ui_quick_click_through">Turn on click-through</string>
+    <string name="ui_click_through_notification_title">Floating lyrics are click-through</string>
+    <string name="ui_click_through_notification_text">Touches pass through to the app below. Tap to turn it off.</string>
+    <string name="ui_turn_off_click_through">Turn off click-through</string>
+    <string name="ui_click_through_needs_notifications">Allow notifications first, so click-through can be turned off from the notification</string>
 </resources>

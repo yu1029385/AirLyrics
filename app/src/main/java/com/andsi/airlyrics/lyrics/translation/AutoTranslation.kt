@@ -13,12 +13,15 @@ import java.util.concurrent.Future
 
 /** Translates lyric lines; implemented by [GoogleLineTranslator] and replaceable in tests. */
 internal fun interface LineTranslator {
-    /** Returns one entry per input line; null where the line could not be translated. */
+    /**
+     * Returns one entry per input line: the translation, an empty string when the service had
+     * nothing to say, or null where the line could not be translated and should be tried again.
+     */
     fun translate(lines: List<String>, isCancelled: () -> Boolean): List<String?>
 }
 
 /**
- * Adds a romanization and/or machine translation track to a lyrics result that has none.
+ * Adds a romanization and/or machine translation track to a lyrics result.
  *
  * The output goes into [LyricsProviderResult.translatedLrc], which the floating window already
  * renders according to the existing "original / translation" display setting. Nothing is written
@@ -26,13 +29,16 @@ internal fun interface LineTranslator {
  *
  * Showing lyrics never waits for the network: [augmentCached] is instant (romanization is local and
  * translations come from the cache), and [translateInBackground] fetches missing translations
- * afterwards and hands back an updated result for the caller to display.
+ * afterwards, retrying the lines that failed, and hands back an updated result each time more
+ * lines are translated.
  */
 internal object AutoTranslation {
     private const val TAG = "AirLyricsTranslate"
-    private const val CACHE_MIN_COVERAGE = 0.9
+    private const val PASSES = 4
+    private const val PASS_PAUSE_MS = 2_500L
 
     internal var translatorFactory: (String) -> LineTranslator = { GoogleLineTranslator(it) }
+    internal var pause: (Long) -> Unit = { Thread.sleep(it) }
 
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "AirLyrics-AutoTranslation").apply { isDaemon = true }
@@ -43,6 +49,9 @@ internal object AutoTranslation {
     }
 
     @Volatile private var pending: Job? = null
+
+    /** What one round of fetching achieved. */
+    internal class Outcome(val result: LyricsProviderResult?, val remaining: Int)
 
     /** Instant: romanization plus any translation that is already cached. Never uses the network. */
     fun augmentCached(
@@ -65,8 +74,9 @@ internal object AutoTranslation {
     }
 
     /**
-     * Starts fetching the missing translation on a background thread and calls [onDone] with the
-     * updated result, only if a translation was actually obtained. A newer call cancels this one.
+     * Starts fetching the missing translations on a background thread. Lines that fail are tried
+     * again in later rounds; [onDone] is called with the updated result after every round that
+     * translated something. A newer call cancels this one.
      */
     fun translateInBackground(
         context: Context,
@@ -80,8 +90,14 @@ internal object AutoTranslation {
         var job: Job? = null
         val future = executor.submit {
             try {
-                val updated = translateMissing(appContext, settings, targetLanguage, result) { job?.cancelled == true }
-                if (updated != null && job?.cancelled != true) onDone(updated)
+                for (round in 0 until PASSES) {
+                    if (job?.cancelled == true) return@submit
+                    val outcome = translateMissing(appContext, settings, targetLanguage, result) { job?.cancelled == true }
+                    if (job?.cancelled == true) return@submit
+                    outcome.result?.let(onDone)
+                    if (outcome.remaining == 0) return@submit
+                    if (round < PASSES - 1) pause(PASS_PAUSE_MS * (round + 1))
+                }
             } catch (ignored: CancellationException) {
             } catch (ignored: InterruptedException) {
             } catch (error: Exception) {
@@ -99,32 +115,34 @@ internal object AutoTranslation {
         pending = null
     }
 
-    /** Fetches translations that are not cached yet. Returns null when there is nothing new to show. */
+    /** Fetches the translations that are not cached yet and stores whatever succeeded. */
     internal fun translateMissing(
         context: Context,
         settings: LyricsSettings,
         targetLanguage: String,
         result: LyricsProviderResult,
         isCancelled: () -> Boolean,
-    ): LyricsProviderResult? {
-        val candidates = candidatesFor(settings, result) ?: return null
-        val plan = translationPlan(settings, result, candidates, targetLanguage) ?: return null
+    ): Outcome {
+        val candidates = candidatesFor(settings, result) ?: return Outcome(null, 0)
+        val plan = translationPlan(settings, result, candidates, targetLanguage) ?: return Outcome(null, 0)
         val cache = AutoTranslationCache(context)
-        if (cache.read(result.lineLrc, targetLanguage, plan.scope, candidates.size) != null) return null
+        val known = cache.read(result.lineLrc, targetLanguage, plan.scope, candidates.size)
+            ?: List<String?>(candidates.size) { null }
 
-        val translated = translatorFactory(targetLanguage)
-            .translate(plan.wanted.map { candidates[it].text }, isCancelled)
-        if (isCancelled()) return null
+        // A null entry has not been translated yet; an empty one was answered and needs nothing.
+        val missing = plan.wanted.filter { known[it] == null }
+        if (missing.isEmpty()) return Outcome(null, 0)
 
-        val aligned = arrayOfNulls<String>(candidates.size)
-        plan.wanted.forEachIndexed { position, index -> aligned[index] = translated.getOrNull(position) }
-        val translations = aligned.toList()
-        val obtained = translated.count { !it.isNullOrBlank() }
-        if (obtained == 0) return null
-        if (obtained.toDouble() / plan.wanted.size >= CACHE_MIN_COVERAGE) {
-            cache.write(result.lineLrc, targetLanguage, plan.scope, translations)
-        }
-        return compose(settings, result, candidates, translations)
+        val translated = translatorFactory(targetLanguage).translate(missing.map { candidates[it].text }, isCancelled)
+        if (isCancelled()) return Outcome(null, missing.size)
+
+        val merged = known.toMutableList()
+        missing.forEachIndexed { position, index -> merged[index] = translated.getOrNull(position) ?: merged[index] }
+        val obtained = missing.count { merged[it] != null }
+        if (obtained == 0) return Outcome(null, missing.size)
+
+        cache.write(result.lineLrc, targetLanguage, plan.scope, merged)
+        return Outcome(compose(settings, result, candidates, merged), missing.size - obtained)
     }
 
     private class Plan(val wanted: List<Int>) {
@@ -140,7 +158,8 @@ internal object AutoTranslation {
 
     /**
      * Which lines need an online translation. Without a provider translation that is every line;
-     * with one, only the lines the provider left out. Null when there is nothing to fetch.
+     * with one, only the lines the provider left out. Lines that share a timestamp with a line that
+     * is already in the target language are left out too. Null when there is nothing to fetch.
      */
     private fun translationPlan(
         settings: LyricsSettings,
@@ -149,12 +168,13 @@ internal object AutoTranslation {
         targetLanguage: String,
     ): Plan? {
         if (!settings.autoTranslateEnabled) return null
-        if (AutoTranslationBuilder.looksBilingual(candidates)) return null
         val provider = result.translatedLrc?.takeIf { it.isNotBlank() }
         val covered = if (provider == null) emptySet() else coveredByProvider(result.lineLrc, provider, candidates, targetLanguage)
             ?: return null
         val wanted = candidates.indices.filter {
-            it !in covered && AutoTranslationBuilder.shouldTranslate(candidates[it].text, targetLanguage)
+            it !in covered &&
+                AutoTranslationBuilder.shouldTranslate(candidates[it].text, targetLanguage) &&
+                !AutoTranslationBuilder.partnerAlreadyTranslated(candidates, it, targetLanguage)
         }
         return wanted.takeIf { it.isNotEmpty() }?.let(::Plan)
     }
@@ -192,16 +212,11 @@ internal object AutoTranslation {
         candidates: List<LyricCandidate>,
         translations: List<String?>,
     ): LyricsProviderResult? {
-        val providerTranslation = result.translatedLrc?.takeIf { it.isNotBlank() }
-        val existing = providerTranslation?.let { providerTextsByLine(result.lineLrc, it, candidates.size) }
-        val generated = AutoTranslationBuilder.build(candidates, translations, settings.romanizationEnabled, existing.orEmpty())
+        val provider = result.translatedLrc?.takeIf { it.isNotBlank() }
+        val existing = provider?.let { providerTextsByLine(result.lineLrc, it, candidates.size) ?: return null }
+        val track = AutoTranslationBuilder.build(candidates, translations, settings.romanizationEnabled, existing.orEmpty())
             ?: return null
-        val combined = when {
-            providerTranslation == null || existing != null -> generated
-            // The provider's translation cannot be lined up with the lyrics: keep it as is, behind ours.
-            else -> generated + "\n" + providerTranslation
-        }
-        return result.copy(translatedLrc = combined)
+        return result.copy(translatedLrc = track)
     }
 
     /** Translation language code understood by the translator, derived from the app language. */

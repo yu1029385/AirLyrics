@@ -579,6 +579,7 @@ internal class FloatingLyricsWindow(
             backgroundLess = context.getString(R.string.ui_quick_background_less),
             backgroundMore = context.getString(R.string.ui_quick_background_more),
             openSettings = context.getString(R.string.ui_quick_open_settings),
+            clickThrough = context.getString(R.string.ui_quick_click_through),
         )
         val toolbar = FloatingQuickToolbar(windowContext, windowManager, labels, actions) { quickToolbar = null }
         quickToolbar = toolbar

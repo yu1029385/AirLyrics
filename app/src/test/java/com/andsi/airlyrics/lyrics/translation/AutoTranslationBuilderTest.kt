@@ -1,5 +1,6 @@
 package com.andsi.airlyrics.lyrics.translation
 
+import com.andsi.airlyrics.lyrics.parser.LrcParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -7,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutoTranslationBuilderTest {
+    private val header = LrcParser.BY_LINE_TRANSLATION_HEADER
     private val lrc = "[ti:t]\n[00:10.00]안녕하세요\n[00:14.00]보고 싶어\n[00:18.00]Hello world"
 
     @Test
@@ -20,14 +22,11 @@ class AutoTranslationBuilderTest {
     fun romanizationComesBeforeTheTranslationOfTheSameLine() {
         val candidates = AutoTranslationBuilder.candidates(lrc)
         val track = AutoTranslationBuilder.build(candidates, listOf("你好", "我想你", "你好世界"), romanize = true)
-        assertEquals(
-            "[00:10.00]annyeonghaseyo\n[00:10.00]你好\n[00:14.00]bogo sipeo\n[00:14.00]我想你\n[00:18.00]你好世界",
-            track
-        )
+        assertEquals("$header\n0\tannyeonghaseyo\n0\t你好\n1\tbogo sipeo\n1\t我想你\n2\t你好世界", track)
     }
 
     @Test
-    fun aSourcesOwnTranslationIsKeptAtTheLyricsTimestampsAndNeverReplaced() {
+    fun aSourcesOwnTranslationIsKeptAndNeverReplaced() {
         val candidates = AutoTranslationBuilder.candidates(lrc)
         val track = AutoTranslationBuilder.build(
             candidates,
@@ -35,10 +34,7 @@ class AutoTranslationBuilderTest {
             romanize = true,
             existing = listOf("來源譯文", null, null),
         )
-        assertEquals(
-            "[00:10.00]annyeonghaseyo\n[00:10.00]來源譯文\n[00:14.00]bogo sipeo\n[00:14.00]機器譯文2",
-            track
-        )
+        assertEquals("$header\n0\tannyeonghaseyo\n0\t來源譯文\n1\tbogo sipeo\n1\t機器譯文2", track)
     }
 
     @Test
@@ -46,6 +42,15 @@ class AutoTranslationBuilderTest {
         val candidates = AutoTranslationBuilder.candidates(lrc)
         assertNull(AutoTranslationBuilder.build(candidates, emptyList(), romanize = false))
         assertNull(AutoTranslationBuilder.build(candidates, emptyList(), romanize = false, existing = listOf("a", "b", "c")))
+    }
+
+    @Test
+    fun linesSharingATimestampEachKeepTheirOwnRows() {
+        val layered = "[00:16.00]보고 싶어\n[00:16.00](보고 싶어)\n[00:19.00]사랑해"
+        val candidates = AutoTranslationBuilder.candidates(layered)
+        val track = AutoTranslationBuilder.build(candidates, listOf("我想你", "(我想你)", "我愛你"), romanize = true)
+        val shown = LrcParser.parseWithTranslation(layered, track).map { it.translation }
+        assertEquals(listOf("bogo sipeo\n我想你", "(bogo sipeo)\n(我想你)", "saranghae\n我愛你"), shown)
     }
 
     @Test
@@ -59,11 +64,24 @@ class AutoTranslationBuilderTest {
     }
 
     @Test
-    fun aBilingualLrcIsRecognizedByItsDuplicateTimestamps() {
-        val bilingual = AutoTranslationBuilder.candidates(
-            "[00:10.00]a\n[00:10.00]甲\n[00:14.00]b\n[00:14.00]乙\n[00:18.00]c\n[00:18.00]丙"
+    fun layeredVocalsInTheSameLanguageAreStillTranslated() {
+        val candidates = AutoTranslationBuilder.candidates(
+            "[00:16.00]보고 싶어\n[00:16.00](보고 싶어)\n[00:19.00]사랑해"
         )
-        assertTrue(AutoTranslationBuilder.looksBilingual(bilingual))
-        assertFalse(AutoTranslationBuilder.looksBilingual(AutoTranslationBuilder.candidates(lrc)))
+        assertFalse(AutoTranslationBuilder.partnerAlreadyTranslated(candidates, 0, "zh-TW"))
+        assertFalse(AutoTranslationBuilder.partnerAlreadyTranslated(candidates, 1, "zh-TW"))
+    }
+
+    @Test
+    fun aLineWhoseTranslationSitsAtTheSameTimestampIsLeftAlone() {
+        val candidates = AutoTranslationBuilder.candidates("[00:10.00]보고 싶어\n[00:10.00]我想你\n[00:14.00]사랑해")
+        assertTrue(AutoTranslationBuilder.partnerAlreadyTranslated(candidates, 0, "zh-TW"))
+        assertFalse(AutoTranslationBuilder.partnerAlreadyTranslated(candidates, 2, "zh-TW"))
+    }
+
+    @Test
+    fun anEnglishAdLibNextToAKoreanLineDoesNotCountAsItsTranslation() {
+        val candidates = AutoTranslationBuilder.candidates("[00:10.00]보고 싶어\n[00:10.00]oh baby")
+        assertFalse(AutoTranslationBuilder.partnerAlreadyTranslated(candidates, 0, "en"))
     }
 }

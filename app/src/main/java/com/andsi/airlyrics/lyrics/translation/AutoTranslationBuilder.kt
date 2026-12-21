@@ -8,8 +8,8 @@ internal data class LyricCandidate(val timeMs: Long, val text: String)
 
 /**
  * Pure helpers that turn the original line-synced LRC into the extra "translation" track that
- * AirLyrics already knows how to display: romanization and translation lines are emitted at the
- * original timestamps, and the existing [LrcParser.parseWithTranslation] merges them per line.
+ * AirLyrics already knows how to display: romanization and translation rows addressed by lyric
+ * line number, which [LrcParser.parseWithTranslation] attaches to the matching lines.
  */
 internal object AutoTranslationBuilder {
     fun candidates(lineLrc: String): List<LyricCandidate> =
@@ -18,13 +18,22 @@ internal object AutoTranslationBuilder {
             .map { LyricCandidate(it.timeMs, it.text.trim()) }
 
     /**
-     * A single LRC that already carries two lines for the same timestamp is a bilingual file;
-     * translating it again would translate the existing translation.
+     * True when another lyric line at the same timestamp is already written in the target language
+     * and in a different script, which is how bilingual LRC files carry their translation. Layered
+     * vocals in the same language do not count, so such songs are still translated. Only for
+     * targets in a non-Latin script: there a Latin line at the same time is usually an ad-lib.
      */
-    fun looksBilingual(candidates: List<LyricCandidate>): Boolean {
-        if (candidates.size < 4) return false
-        val distinct = candidates.map { it.timeMs }.toSet().size
-        return distinct < candidates.size * 0.9
+    fun partnerAlreadyTranslated(candidates: List<LyricCandidate>, index: Int, targetLanguage: String): Boolean {
+        val target = targetLanguage.lowercase(Locale.ROOT).substringBefore('-')
+        if (target != "zh" && target != "ja" && target != "ko") return false
+        val line = candidates[index]
+        return candidates.indices.any { other ->
+            other != index &&
+                candidates[other].timeMs == line.timeMs &&
+                candidates[other].text.any { it.isLetter() } &&
+                !shouldTranslate(candidates[other].text, targetLanguage) &&
+                shouldTranslate(line.text, targetLanguage)
+        }
     }
 
     fun shouldTranslate(text: String, targetLanguage: String): Boolean {
@@ -47,16 +56,17 @@ internal object AutoTranslationBuilder {
     }
 
     /**
-     * Builds the extra LRC track, or null when there is nothing to add.
+     * Builds the extra translation track, or null when there is nothing to add.
      *
      * [translations] is aligned with [candidates]; null or blank entries mean "no translation for
      * this line". [existing] holds the translation a lyrics source already supplied for each line;
      * it is kept as is, and a line that has one is never machine translated. Romanization, when
-     * requested, is placed before the translation of the same line. Every line is written at the
-     * original line's timestamp, so the order never depends on the source's own timestamps.
+     * requested, is placed before the translation of the same line.
      *
-     * Returns null unless something was added (romanization or a translation), so a source's own
-     * translation track is left untouched when there is nothing to add.
+     * The track is addressed by line number ([LrcParser.BY_LINE_TRANSLATION_HEADER]), never by
+     * timestamp, so lines that share a timestamp and sources whose timestamps drift cannot
+     * misplace a row. Nothing is returned unless something was added (romanization or a translation),
+     * so a source's own translation track is left untouched when there is nothing to add.
      */
     fun build(
         candidates: List<LyricCandidate>,
@@ -64,34 +74,26 @@ internal object AutoTranslationBuilder {
         romanize: Boolean,
         existing: List<String?> = emptyList(),
     ): String? {
-        val lines = ArrayList<String>()
+        val rows = ArrayList<String>()
         var added = 0
         candidates.forEachIndexed { index, candidate ->
-            val tag = timeTag(candidate.timeMs)
             if (romanize && HangulRomanizer.containsHangul(candidate.text)) {
                 val romanized = HangulRomanizer.romanize(candidate.text).trim()
                 if (romanized.isNotEmpty()) {
-                    lines += tag + romanized
+                    rows += "$index\t$romanized"
                     added++
                 }
             }
             val kept = existing.getOrNull(index).orEmpty().split('\n').map { it.trim() }.filter { it.isNotEmpty() }
-            kept.forEach { lines += tag + it }
+            kept.forEach { rows += "$index\t$it" }
             if (kept.isEmpty()) {
                 val translated = translations.getOrNull(index)?.trim().orEmpty()
                 if (translated.isNotEmpty() && translated != candidate.text) {
-                    lines += tag + translated.replace('\n', ' ')
+                    rows += "$index\t" + translated.replace('\n', ' ')
                     added++
                 }
             }
         }
-        return if (added == 0) null else lines.joinToString("\n")
-    }
-
-    private fun timeTag(timeMs: Long): String {
-        val minutes = timeMs / 60_000L
-        val seconds = (timeMs % 60_000L) / 1_000L
-        val centiseconds = (timeMs % 1_000L) / 10L
-        return String.format(Locale.ROOT, "[%02d:%02d.%02d]", minutes, seconds, centiseconds)
+        return if (added == 0) null else (listOf(LrcParser.BY_LINE_TRANSLATION_HEADER) + rows).joinToString("\n")
     }
 }

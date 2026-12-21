@@ -621,4 +621,9 @@ TTML de tiempo por palabra:
     <string name="ui_quick_background_less">Fondo más transparente</string>
     <string name="ui_quick_background_more">Fondo más opaco</string>
     <string name="ui_quick_open_settings">Ajustes de la ventana flotante</string>
+    <string name="ui_quick_click_through">Activar el paso de toques</string>
+    <string name="ui_click_through_notification_title">La letra flotante deja pasar los toques</string>
+    <string name="ui_click_through_notification_text">Los toques pasan a la app de abajo. Toca para desactivarlo.</string>
+    <string name="ui_turn_off_click_through">Desactivar el paso de toques</string>
+    <string name="ui_click_through_needs_notifications">Permite primero las notificaciones para poder desactivarlo desde la notificación</string>
 </resources>

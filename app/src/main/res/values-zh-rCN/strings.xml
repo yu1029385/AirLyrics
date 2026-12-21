@@ -615,4 +615,9 @@
     <string name="ui_quick_background_less">背景更透明</string>
     <string name="ui_quick_background_more">背景更不透明</string>
     <string name="ui_quick_open_settings">悬浮窗设置</string>
+    <string name="ui_quick_click_through">开启穿透</string>
+    <string name="ui_click_through_notification_title">悬浮歌词穿透中</string>
+    <string name="ui_click_through_notification_text">触控会穿过歌词，操作下方的应用。点一下即可关闭穿透。</string>
+    <string name="ui_turn_off_click_through">关闭穿透</string>
+    <string name="ui_click_through_needs_notifications">请先允许通知，才能从通知栏关闭穿透</string>
 </resources>

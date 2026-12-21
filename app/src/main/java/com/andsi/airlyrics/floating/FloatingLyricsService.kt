@@ -120,6 +120,10 @@ open class FloatingLyricsService : Service() {
     private var manualSearchObservation: AutoCloseable? = null
     internal var currentMedia: CurrentMediaInfo = CurrentMediaInfo.Empty
     internal var lastPlaybackLyricsKey: PlaybackLyricsKey? = null
+
+    /** True while click-through was switched on from the quick toolbar; the notification that turns it off follows this. */
+    internal var clickThroughFromToolbar = false
+    internal var clickThroughNotificationShown = false
     internal var lastLookupSpotifyTrackId: String? = null
     internal var automaticOnlineLookupSuppressedSong: SongIdentity? = null
     internal var activeLyricsLookupRequestKey: LyricsLookupRequestKey? = null
@@ -283,6 +287,8 @@ open class FloatingLyricsService : Service() {
     }
 
     override fun onDestroy() {
+        clickThroughFromToolbar = false
+        FloatingClickThroughNotification.cancel(this)
         stylePreviewObservation?.close()
         stylePreviewObservation = null
         manualSearchObservation?.close()

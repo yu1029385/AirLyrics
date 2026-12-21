@@ -38,6 +38,9 @@ internal interface FloatingQuickActions {
 
     /** Opens the app on its floating window settings page. */
     fun openFloatingSettings()
+
+    /** Turns click-through on. Returns false, and changes nothing, when it cannot be turned off again safely. */
+    fun enableClickThrough(): Boolean
 }
 
 internal class FloatingQuickToolbarLabels(
@@ -48,6 +51,7 @@ internal class FloatingQuickToolbarLabels(
     val backgroundLess: String,
     val backgroundMore: String,
     val openSettings: String,
+    val clickThrough: String,
 )
 
 /**
@@ -63,6 +67,7 @@ internal class FloatingQuickToolbar(
     private val onDismissed: () -> Unit,
 ) {
     private val density = windowContext.resources.displayMetrics.density
+    private val buttonViews = ArrayList<View>()
     private var params: WindowManager.LayoutParams? = null
     private var attached = false
 
@@ -73,7 +78,7 @@ internal class FloatingQuickToolbar(
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         gravity = Gravity.CENTER
-        minWidth = dp(32)
+        minWidth = dp(28)
         text = FloatingQuickAdjust.formatOffset(actions.currentOffsetMs())
     }
 
@@ -95,6 +100,10 @@ internal class FloatingQuickToolbar(
         addView(button(Glyph.Background(more = false), labels.backgroundLess) { actions.changeBackground(-1) })
         addView(button(Glyph.Background(more = true), labels.backgroundMore) { actions.changeBackground(+1) })
         addView(divider())
+        addView(button(Glyph.ClickThrough, labels.clickThrough) {
+            // The notification that turns it off again is shown by the service; stay open if it cannot be.
+            if (actions.enableClickThrough()) hide()
+        })
         addView(button(Glyph.Gear, labels.openSettings) {
             actions.openFloatingSettings()
             hide()
@@ -107,10 +116,7 @@ internal class FloatingQuickToolbar(
     fun show(anchor: QuickToolbarAnchor): Boolean {
         if (attached) return true
         return runCatching {
-            bar.measure(
-                View.MeasureSpec.makeMeasureSpec(anchor.areaWidth, View.MeasureSpec.AT_MOST),
-                View.MeasureSpec.makeMeasureSpec(anchor.areaHeight, View.MeasureSpec.AT_MOST),
-            )
+            measureBar(anchor)
             val (x, y) = FloatingQuickAdjust.place(anchor, bar.measuredWidth, bar.measuredHeight, dp(8))
             var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
@@ -136,6 +142,21 @@ internal class FloatingQuickToolbar(
             scheduleAutoHide()
             true
         }.getOrElse { false }
+    }
+
+    /** Measures the bar, narrowing the buttons a little on screens too small for all of them. */
+    private fun measureBar(anchor: QuickToolbarAnchor) {
+        val width = View.MeasureSpec.makeMeasureSpec(anchor.areaWidth, View.MeasureSpec.AT_MOST)
+        val height = View.MeasureSpec.makeMeasureSpec(anchor.areaHeight, View.MeasureSpec.AT_MOST)
+        bar.measure(width, height)
+        val over = bar.measuredWidth - anchor.areaWidth
+        if (over <= 0 || buttonViews.isEmpty()) return
+        val shrink = (over + buttonViews.size - 1) / buttonViews.size
+        buttonViews.forEach { view ->
+            val narrower = (view.layoutParams.width - shrink).coerceAtLeast(dp(26))
+            view.layoutParams = LinearLayout.LayoutParams(narrower, view.layoutParams.height)
+        }
+        bar.measure(width, height)
     }
 
     /** Follows the lyrics window when it moves or changes size. */
@@ -174,11 +195,11 @@ internal class FloatingQuickToolbar(
         GlyphButton(windowContext, glyph, density, { action(); if (attached) scheduleAutoHide() }).apply {
             contentDescription = description
             layoutParams = LinearLayout.LayoutParams(dp(BUTTON_WIDTH_DP), dp(BUTTON_HEIGHT_DP))
-        }
+        }.also { buttonViews += it }
 
     private fun divider(): View = View(windowContext).apply {
         setBackgroundColor(DIVIDER_COLOR)
-        layoutParams = LinearLayout.LayoutParams(dp(1), dp(18)).apply { setMargins(dp(4), 0, dp(4), 0) }
+        layoutParams = LinearLayout.LayoutParams(dp(1), dp(18)).apply { setMargins(dp(3), 0, dp(3), 0) }
     }
 
     private fun dp(value: Int): Int = (value * density).roundToInt()
@@ -187,6 +208,7 @@ internal class FloatingQuickToolbar(
         data class Label(val text: String) : Glyph
         data class Background(val more: Boolean) : Glyph
         object Gear : Glyph
+        object ClickThrough : Glyph
     }
 
     /** One icon button. Pressing acts at once on release; holding repeats the action. */
@@ -208,6 +230,7 @@ internal class FloatingQuickToolbar(
         private val press = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PRESS_COLOR }
         private val box = RectF()
         private val gearPath = Path()
+        private val cursorPath = Path()
         private var repeating = false
         private var downX = 0f
         private var downY = 0f
@@ -282,7 +305,34 @@ internal class FloatingQuickToolbar(
 
                 is Glyph.Background -> drawBackgroundGlyph(canvas, cx, cy, glyph.more)
                 Glyph.Gear -> drawGearGlyph(canvas, cx, cy)
+                Glyph.ClickThrough -> drawClickThroughGlyph(canvas, cx, cy)
             }
+        }
+
+        /** A bubble with a mouse cursor in front of it: touches go through the lyrics. */
+        private fun drawClickThroughGlyph(canvas: Canvas, cx: Float, cy: Float) {
+            val unit = density
+            box.set(cx - 11f * unit, cy - 9f * unit, cx + 3f * unit, cy + 1f * unit)
+            ink.style = Paint.Style.STROKE
+            canvas.drawRoundRect(box, 3f * unit, 3f * unit, ink)
+            // Classic arrow outline with its tip at the upper left.
+            val originX = cx - 1f * unit
+            val originY = cy - 2f * unit
+            cursorPath.reset()
+            CURSOR_POINTS.forEachIndexed { index, (x, y) ->
+                if (index == 0) cursorPath.moveTo(originX + x * unit, originY + y * unit)
+                else cursorPath.lineTo(originX + x * unit, originY + y * unit)
+            }
+            cursorPath.close()
+            // A dark rim separates the cursor from the bubble behind it.
+            val rim = ink.color
+            ink.color = BAR_COLOR
+            ink.strokeWidth = 3.4f * unit
+            canvas.drawPath(cursorPath, ink)
+            ink.color = rim
+            ink.strokeWidth = 1.7f * unit
+            ink.style = Paint.Style.FILL
+            canvas.drawPath(cursorPath, ink)
         }
 
         /** A gear outline: eight teeth around a small hole. */
@@ -333,7 +383,10 @@ internal class FloatingQuickToolbar(
     private companion object {
         const val AUTO_HIDE_MS = 4_500L
         const val REPEAT_INTERVAL_MS = 90L
-        const val BUTTON_WIDTH_DP = 40
+        const val BUTTON_WIDTH_DP = 36
+        val CURSOR_POINTS = listOf(
+            0f to 0f, 0f to 11f, 2.8f to 8.4f, 4.6f to 12.5f, 6.6f to 11.6f, 4.8f to 7.6f, 8.5f to 7.6f,
+        )
         const val BUTTON_HEIGHT_DP = 36
         val BAR_COLOR = Color.argb(0xDD, 0x1C, 0x1C, 0x20)
         val DIVIDER_COLOR = Color.argb(0x40, 0xFF, 0xFF, 0xFF)

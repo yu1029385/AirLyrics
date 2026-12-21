@@ -16,8 +16,19 @@ object LrcParser {
         return parsePlainLines(lineLrc)
     }
 
+    /**
+     * Header of a translation track that is addressed by lyric line number instead of by time:
+     * every following line is `number<TAB>text`, where number counts the lyric lines (not the
+     * metadata) from zero. Several rows with the same number are shown one under the other. Used
+     * for generated tracks, where matching by timestamp breaks down when lines share a timestamp.
+     */
+    const val BY_LINE_TRANSLATION_HEADER = "[airlyrics-by-line]"
+
     fun parseWithTranslation(lineLrc: String, translatedLrc: String?): List<LrcLine> {
         val originalLines = parsePlainLines(lineLrc)
+        if (translatedLrc != null && translatedLrc.startsWith(BY_LINE_TRANSLATION_HEADER)) {
+            return applyTranslationsByLine(originalLines, translatedLrc)
+        }
         val translationLines = parsePlainLines(translatedLrc.orEmpty())
 
         if (translationLines.isEmpty()) return originalLines
@@ -128,6 +139,25 @@ private val lyricsCreditLineRegex = Regex(
 private const val TRANSLATION_MATCH_TOLERANCE_MS = 500L
 private const val UNMATCHED_TRANSLATION_ATTACH_TOLERANCE_MS = 2_000L
 private const val METADATA_DISPLAY_TIME_MS = 0L
+
+private fun applyTranslationsByLine(originalLines: List<LrcLine>, track: String): List<LrcLine> {
+    val rowsByLine = HashMap<Int, MutableList<String>>()
+    track.lineSequence().drop(1).forEach { row ->
+        val tab = row.indexOf('\t')
+        if (tab <= 0) return@forEach
+        val number = row.substring(0, tab).toIntOrNull() ?: return@forEach
+        val text = row.substring(tab + 1).trim()
+        if (text.isNotEmpty()) rowsByLine.getOrPut(number) { mutableListOf() } += text
+    }
+    var number = 0
+    return originalLines.map { original ->
+        if (original.isMetadata || original.text.isBlank()) return@map original
+        val translation = rowsByLine[number++]
+            ?.joinToString("\n")
+            ?.takeIf { it.trim() != original.text.trim() }
+        original.copy(translation = translation ?: original.translation)
+    }
+}
 
 private fun parsePlainLines(
     lineLrc: String,

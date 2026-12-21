@@ -9,7 +9,20 @@ internal fun FloatingLyricsService.refreshQuickControls(feedback: String? = null
     val notification = FloatingServiceNotification.create(this, currentQuickControlState(feedback))
     val manager = getSystemService(NotificationManager::class.java)
     manager.notify(FloatingServiceNotification.NOTIFICATION_ID, notification)
+    syncClickThroughNotification()
     broadcastQuickControlState()
+}
+
+/**
+ * Keeps the "turn click-through off" notification in step with the state: shown while click-through
+ * was switched on from the toolbar and the lyrics are on screen, gone as soon as click-through is off.
+ */
+internal fun FloatingLyricsService.syncClickThroughNotification() {
+    if (!FloatingLyricsStyleStore.isClickThrough(this)) clickThroughFromToolbar = false
+    val shouldShow = clickThroughFromToolbar && isWindowControllerReady() && windowController.isVisible
+    if (shouldShow == clickThroughNotificationShown) return
+    clickThroughNotificationShown = shouldShow
+    if (shouldShow) FloatingClickThroughNotification.show(this) else FloatingClickThroughNotification.cancel(this)
 }
 
 internal fun FloatingLyricsService.currentQuickControlState(

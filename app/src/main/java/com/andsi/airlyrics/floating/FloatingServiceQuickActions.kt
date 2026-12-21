@@ -1,6 +1,7 @@
 package com.andsi.airlyrics.floating
 
 import android.content.Intent
+import com.andsi.airlyrics.R
 import com.andsi.airlyrics.core.model.AppEntryExtras
 import com.andsi.airlyrics.core.model.FloatingLyricsTextSize
 import com.andsi.airlyrics.media.toSongIdentity
@@ -50,6 +51,20 @@ internal fun FloatingLyricsService.createQuickActions(): FloatingQuickActions = 
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         intent.putExtra(AppEntryExtras.OPEN_FLOATING_PAGE, true)
         runCatching { service.startActivity(intent) }
+    }
+
+    override fun enableClickThrough(): Boolean {
+        // Without a notification there would be no way back from a window that ignores every touch.
+        if (!FloatingClickThroughNotification.canPost(service)) {
+            service.showQuickFeedback(R.string.ui_click_through_needs_notifications)
+            return false
+        }
+        service.clickThroughFromToolbar = true
+        if (!service.setClickThrough(true)) {
+            service.clickThroughFromToolbar = false
+            return false
+        }
+        return true
     }
 
     override fun currentOffsetMs(): Long =
