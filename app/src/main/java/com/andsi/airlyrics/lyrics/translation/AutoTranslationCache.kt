@@ -46,6 +46,7 @@ internal class AutoTranslationCache(context: Context) {
 
     private companion object {
         const val DIRECTORY = "auto_translation"
-        const val VERSION = 1
+        // Raised when a fix makes earlier saved translations outdated; they are then fetched again.
+        const val VERSION = 2
     }
 }

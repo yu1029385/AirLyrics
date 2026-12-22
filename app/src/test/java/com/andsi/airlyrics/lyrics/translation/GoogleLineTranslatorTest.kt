@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.net.URLDecoder
 import java.util.concurrent.atomic.AtomicInteger
 
 class GoogleLineTranslatorTest {
@@ -77,5 +78,56 @@ class GoogleLineTranslatorTest {
         val result = translator({ calls.incrementAndGet(); response("譯") }).translate(listOf("a", "b")) { true }
         assertEquals(listOf<String?>(null, null), result)
         assertEquals(0, calls.get())
+    }
+
+    /** Answers like the service: by the text asked for and the source language stated. */
+    private fun answering(answers: Map<Pair<String, String>, String>, asked: MutableList<Pair<String, String>>) =
+        translator({ url ->
+            val language = url.substringAfter("sl=").substringBefore('&')
+            val text = URLDecoder.decode(url.substringAfter("&q="), "UTF-8")
+            asked += text to language
+            response(answers[text to language] ?: throw IOException("no answer for $text"))
+        })
+
+    @Test
+    fun aForeignWordLeftInTheTranslationIsTranslatedAndPutBack() {
+        val asked = mutableListOf<Pair<String, String>>()
+        val result = answering(
+            mapOf(
+                ("Can you be my 새색시" to "auto") to "你可以成為我的새색시嗎",
+                ("새색시" to "ko") to "新娘",
+            ),
+            asked,
+        ).translate(listOf("Can you be my 새색시")) { false }
+        assertEquals(listOf("你可以成為我的新娘嗎"), result)
+        assertEquals(listOf("Can you be my 새색시" to "auto", "새색시" to "ko"), asked)
+    }
+
+    @Test
+    fun aLineReturnedUntranslatedIsAskedForAgainWithItsLanguage() {
+        val asked = mutableListOf<Pair<String, String>>()
+        val result = answering(
+            mapOf(("새색시" to "auto") to "새색시", ("새색시" to "ko") to "新娘"),
+            asked,
+        ).translate(listOf("새색시")) { false }
+        assertEquals(listOf("新娘"), result)
+    }
+
+    @Test
+    fun aCompleteTranslationNeedsNoSecondRequest() {
+        val asked = mutableListOf<Pair<String, String>>()
+        val result = answering(mapOf(("사랑해" to "auto") to "我愛你"), asked).translate(listOf("사랑해")) { false }
+        assertEquals(listOf("我愛你"), result)
+        assertEquals(1, asked.size)
+    }
+
+    @Test
+    fun aWordTheServiceCannotTranslateStaysAsItWas() {
+        val asked = mutableListOf<Pair<String, String>>()
+        val result = answering(
+            mapOf(("my 지수" to "auto") to "我的지수", ("지수" to "ko") to "지수"),
+            asked,
+        ).translate(listOf("my 지수")) { false }
+        assertEquals(listOf("我的지수"), result)
     }
 }

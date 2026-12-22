@@ -5,6 +5,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLEncoder
+import java.util.Locale
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -68,15 +69,43 @@ internal class GoogleLineTranslator(
         }
     }
 
-    private fun translateOne(text: String): String {
+    private fun translateOne(text: String): String = fillUntranslatedRuns(translateText(text, "auto"))
+
+    private fun translateText(text: String, sourceLanguage: String): String {
         val query = URLEncoder.encode(text, "UTF-8")
-        return parseResponse(request("$ENDPOINT?client=gtx&sl=auto&tl=$targetLanguage&dt=t&q=$query"))
+        return parseResponse(request("$ENDPOINT?client=gtx&sl=$sourceLanguage&tl=$targetLanguage&dt=t&q=$query"))
+    }
+
+    /**
+     * A line that mixes languages, such as "Can you be my 새색시", is often translated around the
+     * foreign word and leaves it as it was. Every such word left in the result is translated on its
+     * own, with its language stated, and put in its place.
+     */
+    private fun fillUntranslatedRuns(translated: String): String {
+        val targetBase = targetLanguage.substringBefore('-').lowercase(Locale.ROOT)
+        var result = translated
+        val runs = LEFTOVERS.flatMap { (pattern, language, skipWhenTarget) ->
+            if (targetBase == skipWhenTarget) emptyList()
+            else pattern.findAll(translated).map { it.value to language }.toList()
+        }.distinctBy { it.first }.take(MAX_RUNS)
+        for ((run, language) in runs) {
+            val replacement = translateText(run, language)
+            if (replacement.isNotBlank() && replacement != run) result = result.replace(run, replacement)
+        }
+        return result
     }
 
     internal companion object {
         private const val ENDPOINT = "https://translate.googleapis.com/translate_a/single"
         private const val TIMEOUT_MS = 6_000
         private const val GIVE_UP_AFTER = 6
+        private const val MAX_RUNS = 4
+
+        /** Words that may stay behind in a translation: pattern, their language, and the target that makes them correct. */
+        private val LEFTOVERS = listOf(
+            Triple(Regex("[\\uAC00-\\uD7A3]+"), "ko", "ko"),
+            Triple(Regex("[\\u3040-\\u30FF]+"), "ja", "ja"),
+        )
 
         fun httpGet(url: String): String {
             val connection = URI(url).toURL().openConnection() as HttpURLConnection
